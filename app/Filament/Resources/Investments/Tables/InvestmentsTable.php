@@ -42,6 +42,12 @@ class InvestmentsTable
                     ->placeholder('-'),
                 TextColumn::make('status')
                     ->label('Status')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'ACTIVE' => 'Ativo',
+                        'PENDING' => 'Pendente',
+                        'TOTAL_WITHDRAWAL' => 'Resgatado',
+                        default => $state ?? '-',
+                    })
                     ->badge(),
             ])
             ->filters([

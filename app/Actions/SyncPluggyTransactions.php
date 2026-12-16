@@ -3,6 +3,8 @@
 namespace App\Actions;
 
 use App\Models\Account;
+use App\Models\Category;
+use App\Models\CategoryRule;
 use App\Models\CreditCard;
 use App\Models\CreditCardBill;
 use App\Models\Investment;
@@ -46,6 +48,17 @@ class SyncPluggyTransactions
         $count = 0;
 
         foreach ($remotes as $remote) {
+            $description = $remote['description'] ?? $remote['descriptionRaw'] ?? null;
+            $rule = CategoryRule::findForDescription($account->user_id, $description);
+
+            if ($rule !== null) {
+                $merchantCategory = $rule->merchant_category;
+                $categorySlug = $rule->category_slug;
+            } else {
+                $merchantCategory = $remote['merchant']['category'] ?? $remote['category'] ?? null;
+                $categorySlug = Category::ensureForPluggyName($merchantCategory)?->slug;
+            }
+
             Transaction::updateOrCreate(
                 ['pluggy_transaction_id' => $remote['id']],
                 [
@@ -56,12 +69,13 @@ class SyncPluggyTransactions
                     'transaction_type' => $this->classifyAccountTransaction($remote),
                     'direction' => $remote['type'] ?? null,
                     'operation_type' => null,
-                    'description' => $remote['description'] ?? $remote['descriptionRaw'] ?? null,
+                    'description' => $description,
                     'amount' => $remote['amount'] ?? null,
                     'currency' => $remote['currencyCode'] ?? 'BRL',
                     'category' => $remote['category'] ?? null,
                     'merchant_name' => $remote['merchant']['name'] ?? $remote['merchant']['businessName'] ?? null,
-                    'merchant_category' => $remote['merchant']['category'] ?? $remote['category'] ?? null,
+                    'merchant_category' => $merchantCategory,
+                    'category_slug' => $categorySlug,
                     'status' => $remote['status'] ?? null,
                     'date' => $remote['date'],
                     'metadata' => array_filter([
@@ -126,6 +140,17 @@ class SyncPluggyTransactions
                 }
             }
 
+            $description = $remote['description'] ?? $remote['descriptionRaw'] ?? null;
+            $rule = CategoryRule::findForDescription($creditCard->user_id, $description);
+
+            if ($rule !== null) {
+                $merchantCategory = $rule->merchant_category;
+                $categorySlug = $rule->category_slug;
+            } else {
+                $merchantCategory = $remote['merchant']['category'] ?? $remote['category'] ?? null;
+                $categorySlug = Category::ensureForPluggyName($merchantCategory)?->slug;
+            }
+
             Transaction::updateOrCreate(
                 ['pluggy_transaction_id' => $remote['id']],
                 [
@@ -137,12 +162,13 @@ class SyncPluggyTransactions
                     'transaction_type' => 'credito',
                     'direction' => $remote['type'] ?? null,
                     'operation_type' => null,
-                    'description' => $remote['description'] ?? $remote['descriptionRaw'] ?? null,
+                    'description' => $description,
                     'amount' => $remote['amount'] ?? null,
                     'currency' => $remote['currencyCode'] ?? 'BRL',
                     'category' => $remote['category'] ?? null,
                     'merchant_name' => $remote['merchant']['name'] ?? $remote['merchant']['businessName'] ?? null,
-                    'merchant_category' => $remote['merchant']['category'] ?? $remote['category'] ?? null,
+                    'merchant_category' => $merchantCategory,
+                    'category_slug' => $categorySlug,
                     'status' => $remote['status'] ?? null,
                     'date' => $remote['date'],
                     'metadata' => array_filter([

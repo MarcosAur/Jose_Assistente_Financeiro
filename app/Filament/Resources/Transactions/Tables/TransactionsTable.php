@@ -3,10 +3,16 @@
 namespace App\Filament\Resources\Transactions\Tables;
 
 use App\Models\Account;
+use App\Models\Category;
+use App\Models\CategoryRule;
 use App\Models\CreditCard;
 use App\Models\Investment;
 use App\Models\Transaction;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -53,6 +59,7 @@ class TransactionsTable
                 TextColumn::make('merchant_category')
                     ->label('Estabelecimento / Categoria')
                     ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state ? Category::translate($state) : '-')
                     ->placeholder('-')
                     ->searchable(),
                 TextColumn::make('creditCardBill.due_date')
@@ -78,6 +85,11 @@ class TransactionsTable
                     ->sortable(),
             ])
             ->filters([
+                Filter::make('uncategorized')
+                    ->label('Sem categoria')
+                    ->query(fn (Builder $query): Builder => $query->where(
+                        fn (Builder $q): Builder => $q->whereNull('merchant_category')->orWhere('merchant_category', '')
+                    )),
                 SelectFilter::make('account_id')
                     ->label('Conta')
                     ->relationship('account', 'name', fn ($query) => $query->where('user_id', auth()->id())),
@@ -91,7 +103,8 @@ class TransactionsTable
                         ->whereNotNull('merchant_category')
                         ->distinct()
                         ->orderBy('merchant_category')
-                        ->pluck('merchant_category', 'merchant_category')
+                        ->pluck('merchant_category')
+                        ->mapWithKeys(fn (string $cat): array => [$cat => Category::translate($cat)])
                         ->all()),
                 SelectFilter::make('direction')
                     ->label('Fluxo')
@@ -117,6 +130,32 @@ class TransactionsTable
                                 $data['date_until'] ?? null,
                                 fn (Builder $query, $date): Builder => $query->whereDate('date', '<=', $date),
                             );
+                    }),
+            ])
+            ->recordActions([
+                Action::make('categorize')
+                    ->label('Categorizar')
+                    ->icon(Heroicon::OutlinedTag)
+                    ->form([
+                        Select::make('category_slug')
+                            ->label('Categoria')
+                            ->searchable()
+                            ->required()
+                            ->options(fn (): array => Category::query()
+                                ->orderBy('title')
+                                ->pluck('title', 'slug')
+                                ->all())
+                            ->default(fn (Transaction $record): ?string => $record->category_slug),
+                    ])
+                    ->action(function (Transaction $record, array $data): void {
+                        $category = Category::where('slug', $data['category_slug'])->firstOrFail();
+                        $updated = CategoryRule::upsertAndApply($record, $category);
+
+                        Notification::make()
+                            ->title('Transação categorizada')
+                            ->body("{$updated} " . ($updated === 1 ? 'transação atualizada' : 'transações atualizadas') . ' e regra salva para futuras transações com a mesma descrição.')
+                            ->success()
+                            ->send();
                     }),
             ]);
     }

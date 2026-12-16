@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CreditCardBills\RelationManagers;
 
+use App\Models\Category;
 use App\Models\Transaction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -35,6 +36,7 @@ class TransactionsRelationManager extends RelationManager
                 TextColumn::make('merchant_category')
                     ->label('Tipo de Estabelecimento')
                     ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state ? Category::translate($state) : '-')
                     ->placeholder('-')
                     ->searchable(),
                 TextColumn::make('direction')
@@ -63,7 +65,8 @@ class TransactionsRelationManager extends RelationManager
                         ->whereNotNull('merchant_category')
                         ->distinct()
                         ->orderBy('merchant_category')
-                        ->pluck('merchant_category', 'merchant_category')
+                        ->pluck('merchant_category')
+                        ->mapWithKeys(fn (string $cat): array => [$cat => Category::translate($cat)])
                         ->all()),
             ]);
     }

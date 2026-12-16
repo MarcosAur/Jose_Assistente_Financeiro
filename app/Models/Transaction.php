@@ -27,6 +27,7 @@ class Transaction extends Model
         'category',
         'merchant_name',
         'merchant_category',
+        'category_slug',
         'status',
         'quantity',
         'unit_value',
@@ -70,6 +71,11 @@ class Transaction extends Model
     public function creditCardBill(): BelongsTo
     {
         return $this->belongsTo(CreditCardBill::class);
+    }
+
+    public function categoryRecord(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'category_slug', 'slug');
     }
 
     public function transactionable(): MorphTo
