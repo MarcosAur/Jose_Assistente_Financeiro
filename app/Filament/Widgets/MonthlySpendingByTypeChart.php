@@ -56,12 +56,13 @@ class MonthlySpendingByTypeChart extends ChartWidget
                 'Same person transfer',
                 'Third party transfers',
             ]))
-            ->get(['merchant_category', 'amount']);
+            ->get(['merchant_category', 'category_slug', 'amount']);
 
         $totals = [];
         foreach ($transactions as $tx) {
-            $cat = $tx->merchant_category ?: 'Sem categoria';
-            $totals[$cat] = ($totals[$cat] ?? 0.0) + abs((float) $tx->amount);
+            $key = filled($tx->category_slug) ? $tx->category_slug : ($tx->merchant_category ?: 'Sem categoria');
+            $label = $key === 'Sem categoria' ? 'Sem categoria' : Category::translate($key);
+            $totals[$label] = ($totals[$label] ?? 0.0) + abs((float) $tx->amount);
         }
 
         arsort($totals);
@@ -82,10 +83,7 @@ class MonthlySpendingByTypeChart extends ChartWidget
             '#64748b',
         ];
 
-        $labels = array_map(
-            fn (string $cat): string => $cat === 'Outros' ? 'Outros' : Category::translate($cat),
-            array_keys($totals)
-        );
+        $labels = array_keys($totals);
         $data = array_map(fn (float $v): float => round($v, 2), array_values($totals));
         $colors = [];
 

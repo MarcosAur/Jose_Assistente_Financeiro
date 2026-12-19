@@ -35,33 +35,20 @@ class AccountBalancesOverview extends StatsOverviewWidget
 
         $totalInvested = (float) $investments->sum('balance');
 
-        $stats = [
-            Stat::make('Saldo Total', $this->formatBrl((float) $totalBalance))
+        return [
+            Stat::make('Total nas Contas', $this->formatBrl((float) $totalBalance))
                 ->description($accounts->count() . ' ' . ($accounts->count() === 1 ? 'conta ativa' : 'contas ativas'))
                 ->color($totalBalance >= 0 ? 'success' : 'danger'),
             Stat::make('Total Investido', $this->formatBrl($totalInvested))
                 ->description($investments->count() . ' ' . ($investments->count() === 1 ? 'ativo' : 'ativos'))
                 ->color('info'),
-            Stat::make('Dívidas nos Cartões', $this->formatBrl($totalDebt))
+            Stat::make('Total em Dívida no Cartão', $this->formatBrl($totalDebt))
                 ->description($creditCards->count() . ' ' . ($creditCards->count() === 1 ? 'cartão ativo' : 'cartões ativos'))
                 ->color($totalDebt > 0 ? 'danger' : 'success'),
-            Stat::make('Após Próximo Fechamento', $this->formatBrl($totalAfterNextClosing))
+            Stat::make('Dívidas Próximas Parcelas', $this->formatBrl($totalAfterNextClosing))
                 ->description('Vence após o próximo fechamento')
                 ->color($totalAfterNextClosing > 0 ? 'warning' : 'success'),
         ];
-
-        foreach ($accounts as $account) {
-            $description = collect([
-                $account->institution,
-                $account->type_label,
-            ])->filter()->implode(' • ');
-
-            $stats[] = Stat::make($account->name, $this->formatBrl((float) $account->balance))
-                ->description($description ?: null)
-                ->color((float) $account->balance >= 0 ? 'primary' : 'danger');
-        }
-
-        return $stats;
     }
 
     private function formatBrl(float $amount): string

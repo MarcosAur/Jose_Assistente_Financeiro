@@ -7,6 +7,7 @@ use App\Models\CategoryBudget;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 class CategoryBudgetsTable
@@ -51,7 +52,12 @@ class CategoryBudgetsTable
                     ->boolean(),
             ])
             ->filters([
-                //
+                TernaryFilter::make('is_active')
+                    ->label('Status')
+                    ->placeholder('Todas')
+                    ->trueLabel('Ativas')
+                    ->falseLabel('Inativas')
+                    ->default(true),
             ])
             ->recordActions([
                 EditAction::make(),

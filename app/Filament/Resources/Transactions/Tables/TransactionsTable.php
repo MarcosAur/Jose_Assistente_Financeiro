@@ -2,22 +2,21 @@
 
 namespace App\Filament\Resources\Transactions\Tables;
 
+use App\Filament\Actions\CategorizeTransactionAction;
 use App\Models\Account;
 use App\Models\Category;
-use App\Models\CategoryRule;
 use App\Models\CreditCard;
 use App\Models\Investment;
 use App\Models\Transaction;
-use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Notifications\Notification;
-use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 class TransactionsTable
 {
@@ -59,7 +58,7 @@ class TransactionsTable
                 TextColumn::make('merchant_category')
                     ->label('Estabelecimento / Categoria')
                     ->badge()
-                    ->formatStateUsing(fn (?string $state): string => $state ? Category::translate($state) : '-')
+                    ->formatStateUsing(fn (?string $state, Transaction $record): string => ($record->category_slug || $state) ? Category::translate($record->category_slug ?: $state) : '-')
                     ->placeholder('-')
                     ->searchable(),
                 TextColumn::make('creditCardBill.due_date')
@@ -82,7 +81,13 @@ class TransactionsTable
                 TextColumn::make('amount')
                     ->label('Valor')
                     ->money('BRL', locale: 'pt_BR')
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize(
+                        Summarizer::make()
+                            ->label('Total')
+                            ->using(fn (QueryBuilder $query): float => round((float) $query->sum(DB::raw('ABS(amount)')), 2))
+                            ->money('BRL', locale: 'pt_BR')
+                    ),
             ])
             ->filters([
                 Filter::make('uncategorized')
@@ -96,16 +101,36 @@ class TransactionsTable
                 SelectFilter::make('transaction_type')
                     ->label('Tipo')
                     ->options(Transaction::transactionTypeLabels()),
-                SelectFilter::make('merchant_category')
-                    ->label('Estabelecimento / Categoria')
-                    ->options(fn (): array => Transaction::query()
-                        ->where('user_id', auth()->id())
-                        ->whereNotNull('merchant_category')
-                        ->distinct()
-                        ->orderBy('merchant_category')
-                        ->pluck('merchant_category')
-                        ->mapWithKeys(fn (string $cat): array => [$cat => Category::translate($cat)])
-                        ->all()),
+                SelectFilter::make('category_slug')
+                    ->label('Categoria')
+                    ->searchable()
+                    ->options(fn (): array => Category::query()
+                        ->orderBy('title')
+                        ->pluck('title', 'slug')
+                        ->all())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $slug = $data['value'] ?? null;
+
+                        if (blank($slug)) {
+                            return $query;
+                        }
+
+                        $category = Category::query()->where('slug', $slug)->first();
+                        $legacyNames = $category !== null
+                            ? array_values(array_filter([$category->pluggy_name, $category->title]))
+                            : [];
+
+                        return $query->where(function (Builder $q) use ($slug, $legacyNames): void {
+                            $q->where('category_slug', $slug);
+
+                            if ($legacyNames !== []) {
+                                $q->orWhere(function (Builder $legacy) use ($legacyNames): void {
+                                    $legacy->whereNull('category_slug')
+                                        ->whereIn('merchant_category', $legacyNames);
+                                });
+                            }
+                        });
+                    }),
                 SelectFilter::make('direction')
                     ->label('Fluxo')
                     ->options([
@@ -133,30 +158,7 @@ class TransactionsTable
                     }),
             ])
             ->recordActions([
-                Action::make('categorize')
-                    ->label('Categorizar')
-                    ->icon(Heroicon::OutlinedTag)
-                    ->form([
-                        Select::make('category_slug')
-                            ->label('Categoria')
-                            ->searchable()
-                            ->required()
-                            ->options(fn (): array => Category::query()
-                                ->orderBy('title')
-                                ->pluck('title', 'slug')
-                                ->all())
-                            ->default(fn (Transaction $record): ?string => $record->category_slug),
-                    ])
-                    ->action(function (Transaction $record, array $data): void {
-                        $category = Category::where('slug', $data['category_slug'])->firstOrFail();
-                        $updated = CategoryRule::upsertAndApply($record, $category);
-
-                        Notification::make()
-                            ->title('Transação categorizada')
-                            ->body("{$updated} " . ($updated === 1 ? 'transação atualizada' : 'transações atualizadas') . ' e regra salva para futuras transações com a mesma descrição.')
-                            ->success()
-                            ->send();
-                    }),
+                CategorizeTransactionAction::make(),
             ]);
     }
 }

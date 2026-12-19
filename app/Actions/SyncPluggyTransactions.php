@@ -45,11 +45,13 @@ class SyncPluggyTransactions
         }
 
         $remotes = $this->client->getTransactions($account->pluggy_account_id);
+        $userRules = CategoryRule::query()->where('user_id', $account->user_id)->get();
         $count = 0;
 
         foreach ($remotes as $remote) {
             $description = $remote['description'] ?? $remote['descriptionRaw'] ?? null;
-            $rule = CategoryRule::findForDescription($account->user_id, $description);
+            $merchantName = $remote['merchant']['name'] ?? $remote['merchant']['businessName'] ?? null;
+            $rule = CategoryRule::findForTransaction($account->user_id, $description, $merchantName, $userRules);
 
             if ($rule !== null) {
                 $merchantCategory = $rule->merchant_category;
@@ -73,7 +75,7 @@ class SyncPluggyTransactions
                     'amount' => $remote['amount'] ?? null,
                     'currency' => $remote['currencyCode'] ?? 'BRL',
                     'category' => $remote['category'] ?? null,
-                    'merchant_name' => $remote['merchant']['name'] ?? $remote['merchant']['businessName'] ?? null,
+                    'merchant_name' => $merchantName,
                     'merchant_category' => $merchantCategory,
                     'category_slug' => $categorySlug,
                     'status' => $remote['status'] ?? null,
@@ -117,6 +119,7 @@ class SyncPluggyTransactions
             ->sortByDesc('due_date')
             ->first();
         $lastClosedCutoff = $lastClosed?->closing_date ?? $lastClosed?->due_date;
+        $userRules = CategoryRule::query()->where('user_id', $creditCard->user_id)->get();
         $count = 0;
 
         foreach ($remotes as $remote) {
@@ -141,7 +144,8 @@ class SyncPluggyTransactions
             }
 
             $description = $remote['description'] ?? $remote['descriptionRaw'] ?? null;
-            $rule = CategoryRule::findForDescription($creditCard->user_id, $description);
+            $merchantName = $remote['merchant']['name'] ?? $remote['merchant']['businessName'] ?? null;
+            $rule = CategoryRule::findForTransaction($creditCard->user_id, $description, $merchantName, $userRules);
 
             if ($rule !== null) {
                 $merchantCategory = $rule->merchant_category;
@@ -166,7 +170,7 @@ class SyncPluggyTransactions
                     'amount' => $remote['amount'] ?? null,
                     'currency' => $remote['currencyCode'] ?? 'BRL',
                     'category' => $remote['category'] ?? null,
-                    'merchant_name' => $remote['merchant']['name'] ?? $remote['merchant']['businessName'] ?? null,
+                    'merchant_name' => $merchantName,
                     'merchant_category' => $merchantCategory,
                     'category_slug' => $categorySlug,
                     'status' => $remote['status'] ?? null,

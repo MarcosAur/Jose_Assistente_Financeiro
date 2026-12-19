@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CreditCardBills\RelationManagers;
 
+use App\Filament\Actions\CategorizeTransactionAction;
 use App\Models\Category;
 use App\Models\Transaction;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -36,7 +37,7 @@ class TransactionsRelationManager extends RelationManager
                 TextColumn::make('merchant_category')
                     ->label('Tipo de Estabelecimento')
                     ->badge()
-                    ->formatStateUsing(fn (?string $state): string => $state ? Category::translate($state) : '-')
+                    ->formatStateUsing(fn (?string $state, Transaction $record): string => ($record->category_slug || $state) ? Category::translate($record->category_slug ?: $state) : '-')
                     ->placeholder('-')
                     ->searchable(),
                 TextColumn::make('direction')
@@ -68,6 +69,9 @@ class TransactionsRelationManager extends RelationManager
                         ->pluck('merchant_category')
                         ->mapWithKeys(fn (string $cat): array => [$cat => Category::translate($cat)])
                         ->all()),
+            ])
+            ->recordActions([
+                CategorizeTransactionAction::make(),
             ]);
     }
 }

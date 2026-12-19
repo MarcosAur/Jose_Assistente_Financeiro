@@ -27,16 +27,39 @@ class CategoryBudgetForm
                             ->pluck('category')
                             ->all();
 
-                        return Transaction::query()
+                        $options = [];
+
+                        foreach (Category::query()->orderBy('title')->get(['slug', 'pluggy_name', 'title']) as $cat) {
+                            $key = $cat->effectiveMerchantCategory();
+
+                            if ($key === 'Credit card payment' || $cat->slug === 'credit-card-payment') {
+                                continue;
+                            }
+
+                            if (in_array($key, $existingCategories, true)) {
+                                continue;
+                            }
+
+                            $options[$key] = $cat->title;
+                        }
+
+                        $transactionCategories = Transaction::query()
                             ->where('user_id', auth()->id())
                             ->whereNotNull('merchant_category')
                             ->where('merchant_category', '!=', 'Credit card payment')
                             ->when($existingCategories !== [], fn ($q) => $q->whereNotIn('merchant_category', $existingCategories))
                             ->distinct()
-                            ->orderBy('merchant_category')
-                            ->pluck('merchant_category')
-                            ->mapWithKeys(fn (string $cat): array => [$cat => Category::translate($cat)])
-                            ->all();
+                            ->pluck('merchant_category');
+
+                        foreach ($transactionCategories as $catName) {
+                            if (! array_key_exists($catName, $options)) {
+                                $options[$catName] = Category::translate($catName);
+                            }
+                        }
+
+                        asort($options, SORT_NATURAL | SORT_FLAG_CASE);
+
+                        return $options;
                     })
                     ->unique(
                         ignoreRecord: true,

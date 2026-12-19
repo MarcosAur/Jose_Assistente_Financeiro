@@ -64,4 +64,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(CategoryBudget::class);
     }
+
+    public function categoryRules(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CategoryRule::class);
+    }
 }
