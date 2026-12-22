@@ -363,5 +363,70 @@ class MonthlyPlanningTest extends TestCase
             ->filterTable('is_active', false)
             ->assertSee('Academia Inativa')
             ->assertDontSee('Luz Ativa');
+
+        Livewire::actingAs($user)
+            ->test(MonthlyPlanStatsWidget::class)
+            ->assertOk()
+            ->assertSee('R$ 3.000,00')
+            ->assertSee('R$ 200,00')
+            ->assertSee('R$ 2.800,00')
+            ->assertDontSee('R$ 350,00')
+            ->assertDontSee('R$ 150,00');
+
+        Livewire::actingAs($user)
+            ->test(MonthlyPlanStatsWidget::class, [
+                'tableFilters' => ['is_active' => ['value' => false]],
+            ])
+            ->assertOk()
+            ->assertSee('R$ 3.000,00')
+            ->assertSee('R$ 200,00')
+            ->assertSee('R$ 2.800,00')
+            ->assertDontSee('R$ 150,00');
+
+        Livewire::actingAs($user)
+            ->test(MonthlyPlanStatsWidget::class, [
+                'tableFilters' => ['is_active' => ['value' => null]],
+            ])
+            ->assertOk()
+            ->assertSee('R$ 3.000,00')
+            ->assertSee('R$ 200,00')
+            ->assertSee('R$ 2.800,00')
+            ->assertDontSee('R$ 350,00');
+    }
+
+    public function test_recurring_items_page_filters_active_items_by_default(): void
+    {
+        $user = User::factory()->create();
+
+        $activeItem = RecurringItem::create([
+            'user_id' => $user->id,
+            'type' => RecurringItem::TYPE_EXPENSE,
+            'name' => 'Água Ativa',
+            'category' => 'Casa',
+            'default_amount' => 90.00,
+            'due_day' => 10,
+            'is_active' => true,
+        ]);
+
+        $inactiveItem = RecurringItem::create([
+            'user_id' => $user->id,
+            'type' => RecurringItem::TYPE_EXPENSE,
+            'name' => 'Academia Inativa',
+            'category' => 'Pessoal',
+            'default_amount' => 150.00,
+            'due_day' => 15,
+            'is_active' => false,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ListRecurringItems::class)
+            ->assertOk()
+            ->assertCanSeeTableRecords([$activeItem])
+            ->assertCanNotSeeTableRecords([$inactiveItem])
+            ->filterTable('is_active', false)
+            ->assertCanSeeTableRecords([$inactiveItem])
+            ->assertCanNotSeeTableRecords([$activeItem])
+            ->removeTableFilter('is_active')
+            ->assertCanSeeTableRecords([$activeItem, $inactiveItem]);
     }
 }

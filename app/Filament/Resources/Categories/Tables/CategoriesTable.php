@@ -5,7 +5,6 @@ namespace App\Filament\Resources\Categories\Tables;
 use App\Filament\Resources\Categories\Pages\ListCategories;
 use App\Filament\Resources\Transactions\TransactionResource;
 use App\Models\Category;
-use App\Models\CategoryBudget;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -73,24 +72,6 @@ class CategoriesTable
                 Filter::make('custom_only')
                     ->label('Apenas personalizadas')
                     ->query(fn (Builder $query): Builder => $query->whereNull('pluggy_name')),
-                Filter::make('without_budget')
-                    ->label('Sem cota')
-                    ->query(function (Builder $query): Builder {
-                        $identifiers = CategoryBudget::activeBudgetCategoryIdentifiers((int) auth()->id());
-                        $slugs = array_keys($identifiers['slugs']);
-                        $names = array_keys($identifiers['names']);
-
-                        if ($slugs !== []) {
-                            $query->whereNotIn('slug', $slugs);
-                        }
-
-                        if ($names !== []) {
-                            $query->where(fn (Builder $q): Builder => $q->whereNull('pluggy_name')->orWhereNotIn('pluggy_name', $names))
-                                ->whereNotIn('title', $names);
-                        }
-
-                        return $query;
-                    }),
             ])
             ->recordActions([
                 Action::make('viewTransactions')

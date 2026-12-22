@@ -9,7 +9,6 @@ use App\Filament\Resources\Transactions\Pages\ListTransactions;
 use App\Filament\Widgets\MonthlySpendingByTypeChart;
 use App\Models\Account;
 use App\Models\Category;
-use App\Models\CategoryBudget;
 use App\Models\CategoryRule;
 use App\Models\CreditCard;
 use App\Models\Transaction;
@@ -278,7 +277,7 @@ class CustomCategoriesAndRulesTest extends TestCase
         );
     }
 
-    public function test_monthly_spending_chart_budget_and_categories_page_show_custom_category_total(): void
+    public function test_monthly_spending_chart_and_categories_page_show_custom_category_total(): void
     {
         $user = User::factory()->create();
         $otherUser = User::factory()->create();
@@ -389,15 +388,6 @@ class CustomCategoriesAndRulesTest extends TestCase
         $this->assertSame(350.25, $summary['gasolina']['total']);
         $this->assertSame(2, $summary['gasolina']['count']);
 
-        $budget = CategoryBudget::create([
-            'user_id' => $user->id,
-            'category' => 'Gasolina',
-            'monthly_limit' => 500.00,
-            'alert_threshold' => 80,
-            'is_active' => true,
-        ]);
-        $this->assertSame(350.25, $budget->spentInMonth());
-
         $this->actingAs($user);
 
         $chart = Livewire::test(MonthlySpendingByTypeChart::class);
@@ -425,14 +415,6 @@ class CustomCategoriesAndRulesTest extends TestCase
         $gasolina = Category::createCustom('Gasolina');
         CategoryRule::upsertRuleForCategory($user->id, $gasolina, 'Posto Nobre', CategoryRule::MATCH_CONTAINS, false);
 
-        $budget = CategoryBudget::create([
-            'user_id' => $user->id,
-            'category' => 'Gasolina',
-            'monthly_limit' => 400.00,
-            'alert_threshold' => 80,
-            'is_active' => true,
-        ]);
-
         $tx = Transaction::create([
             'user_id' => $user->id,
             'account_id' => $account->id,
@@ -453,7 +435,6 @@ class CustomCategoriesAndRulesTest extends TestCase
 
         $this->assertSame('gasolina', $gasolina->fresh()->slug);
         $this->assertSame('Combustível', $tx->fresh()->merchant_category);
-        $this->assertSame('Combustível', $budget->fresh()->category);
         $this->assertDatabaseHas('category_rules', [
             'user_id' => $user->id,
             'category_slug' => 'gasolina',

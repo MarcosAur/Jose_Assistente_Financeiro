@@ -4,7 +4,6 @@ namespace App\Services\Reports;
 
 use App\Models\Account;
 use App\Models\Category;
-use App\Models\CategoryBudget;
 use App\Models\CreditCard;
 use App\Models\CreditCardBill;
 use App\Models\Investment;
@@ -309,19 +308,6 @@ class MonthlyReportService
             $previousTotals[$label] = ($previousTotals[$label] ?? 0.0) + abs((float) $tx->amount);
         }
 
-        $budgetsByLabel = [];
-        $statusLabels = CategoryBudget::statusLabels();
-
-        $budgets = CategoryBudget::query()
-            ->where('user_id', $user->id)
-            ->where('is_active', true)
-            ->get();
-
-        foreach ($budgets as $budget) {
-            $label = Category::translate($budget->category);
-            $budgetsByLabel[$label] = $budget;
-        }
-
         arsort($currentTotals);
 
         $items = [];
@@ -332,9 +318,6 @@ class MonthlyReportService
             $prevTotal = round($previousTotals[$label] ?? 0.0, 2);
             $categoriesTotal += $total;
 
-            /** @var CategoryBudget|null $budget */
-            $budget = $budgetsByLabel[$label] ?? null;
-
             $items[] = [
                 'label' => $label,
                 'count' => $currentCounts[$label] ?? 0,
@@ -343,10 +326,6 @@ class MonthlyReportService
                 'previous_total' => $prevTotal,
                 'diff' => round($total - $prevTotal, 2),
                 'diff_pct' => $this->percentageDiff($total, $prevTotal),
-                'budget_limit' => $budget !== null ? round((float) $budget->monthly_limit, 2) : null,
-                'budget_status' => $budget !== null
-                    ? ($statusLabels[$budget->statusForMonth($targetMonth)] ?? 'Dentro da cota')
-                    : null,
             ];
         }
 
@@ -584,8 +563,8 @@ class MonthlyReportService
 
             $origin = match ($tx->transactionable_type) {
                 Account::class => 'Conta',
-                CreditCard::class => 'Cartão: ' . ($tx->transactionable?->name ?? ''),
-                Investment::class => 'Investimento: ' . ($tx->transactionable?->name ?? ''),
+                CreditCard::class => 'Cartão: '.($tx->transactionable?->name ?? ''),
+                Investment::class => 'Investimento: '.($tx->transactionable?->name ?? ''),
                 default => class_basename((string) $tx->transactionable_type),
             };
 

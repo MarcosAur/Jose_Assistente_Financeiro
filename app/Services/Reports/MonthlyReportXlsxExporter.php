@@ -46,13 +46,11 @@ class MonthlyReportXlsxExporter
 
     private const COLOR_RED = 'B91C1C';
 
-    public function __construct(private MonthlyReportService $reportService)
-    {
-    }
+    public function __construct(private MonthlyReportService $reportService) {}
 
     public function suggestedFileName(Carbon $month): string
     {
-        return 'resumo-financeiro-' . $month->format('Y-m') . '.xlsx';
+        return 'resumo-financeiro-'.$month->format('Y-m').'.xlsx';
     }
 
     public function exportToFile(User $user, Carbon $month, ?string $targetPath = null): string
@@ -65,10 +63,10 @@ class MonthlyReportXlsxExporter
         } else {
             $dir = storage_path('app/private/reports');
             File::ensureDirectoryExists($dir);
-            $filePath = $dir . '/resumo-financeiro-' . $month->format('Y-m') . '-' . Str::uuid() . '.xlsx';
+            $filePath = $dir.'/resumo-financeiro-'.$month->format('Y-m').'-'.Str::uuid().'.xlsx';
         }
 
-        $writer = new Writer();
+        $writer = new Writer;
         $writer->openToFile($filePath);
 
         try {
@@ -140,7 +138,7 @@ class MonthlyReportXlsxExporter
         $writer->addRow(new Row([
             Cell::fromValue('Quanto Consegui Investir (Entradas)', $this->valueStyle(bold: true)),
             Cell::fromValue($investments['inflows'], $this->valueStyle(self::CURRENCY_FORMAT, self::COLOR_GREEN, true)),
-            Cell::fromValue($investments['inflows_count'] . ($investments['inflows_count'] === 1 ? ' aporte' : ' aportes'), $this->valueStyle(color: self::COLOR_MUTED)),
+            Cell::fromValue($investments['inflows_count'].($investments['inflows_count'] === 1 ? ' aporte' : ' aportes'), $this->valueStyle(color: self::COLOR_MUTED)),
             Cell::fromValue('', $this->valueStyle()),
             Cell::fromValue('', $this->valueStyle()),
         ]));
@@ -148,7 +146,7 @@ class MonthlyReportXlsxExporter
         $writer->addRow(new Row([
             Cell::fromValue('Resgates (Saídas)', $this->valueStyle(bold: true)),
             Cell::fromValue($investments['outflows'], $this->valueStyle(self::CURRENCY_FORMAT, self::COLOR_RED, true)),
-            Cell::fromValue($investments['outflows_count'] . ($investments['outflows_count'] === 1 ? ' resgate' : ' resgates'), $this->valueStyle(color: self::COLOR_MUTED)),
+            Cell::fromValue($investments['outflows_count'].($investments['outflows_count'] === 1 ? ' resgate' : ' resgates'), $this->valueStyle(color: self::COLOR_MUTED)),
             Cell::fromValue('', $this->valueStyle()),
             Cell::fromValue('', $this->valueStyle()),
         ]));
@@ -164,7 +162,7 @@ class MonthlyReportXlsxExporter
         $writer->addRow(new Row([
             Cell::fromValue('Valor Total em Investimentos (Patrimônio Atual)', $this->totalStyle()),
             Cell::fromValue($investments['total_current_value'], $this->totalStyle(self::CURRENCY_FORMAT, self::COLOR_TEXT)),
-            Cell::fromValue($investments['active_assets_count'] . ($investments['active_assets_count'] === 1 ? ' ativo' : ' ativos'), $this->totalStyle()),
+            Cell::fromValue($investments['active_assets_count'].($investments['active_assets_count'] === 1 ? ' ativo' : ' ativos'), $this->totalStyle()),
             Cell::fromValue('', $this->totalStyle()),
             Cell::fromValue('', $this->totalStyle()),
         ]));
@@ -225,14 +223,13 @@ class MonthlyReportXlsxExporter
         $sheet->setName('Gastos por Categoria');
         $sheet->setColumnWidth(32, 1);
         $sheet->setColumnWidth(15, 2);
-        $sheet->setColumnWidth(18, 3, 5, 6, 8);
+        $sheet->setColumnWidth(18, 3, 5, 6);
         $sheet->setColumnWidth(14, 4, 7);
-        $sheet->setColumnWidth(22, 9);
 
         $meta = $report['meta'];
         $categories = $report['categories'];
 
-        $this->addBanner($writer, "Gastos por Categoria — {$meta['month_label']}", "Detalhamento de despesas agrupadas por categoria vs {$meta['previous_month_label']}", 9);
+        $this->addBanner($writer, "Gastos por Categoria — {$meta['month_label']}", "Detalhamento de despesas agrupadas por categoria vs {$meta['previous_month_label']}", 7);
         $this->addEmptyRow($writer);
 
         $this->addHeaderRow($writer, [
@@ -243,12 +240,10 @@ class MonthlyReportXlsxExporter
             'Mês Anterior',
             'Diferença (R$)',
             'Diferença (%)',
-            'Cota Mensal',
-            'Status da Cota',
         ]);
 
         if ($categories['items'] === []) {
-            $this->addInfoRow($writer, 'Nenhuma despesa registrada neste mês.', 9);
+            $this->addInfoRow($writer, 'Nenhuma despesa registrada neste mês.', 7);
 
             return;
         }
@@ -268,10 +263,6 @@ class MonthlyReportXlsxExporter
                 Cell::fromValue($cat['previous_total'], $this->valueStyle(self::CURRENCY_FORMAT)),
                 Cell::fromValue($cat['diff'], $this->valueStyle(self::CURRENCY_FORMAT, $this->signedColor($cat['diff'], true))),
                 $this->percentCell($cat['diff_pct'], true, false, false, $this->signedColor($cat['diff_pct'], true)),
-                $cat['budget_limit'] !== null
-                    ? Cell::fromValue($cat['budget_limit'], $this->valueStyle(self::CURRENCY_FORMAT))
-                    : Cell::fromValue('-', $this->valueStyle(color: self::COLOR_MUTED, alignment: CellAlignment::CENTER)),
-                Cell::fromValue($cat['budget_status'] ?? '-', $this->valueStyle(color: self::COLOR_MUTED, alignment: CellAlignment::CENTER)),
             ]));
         }
 
@@ -286,8 +277,6 @@ class MonthlyReportXlsxExporter
             Cell::fromValue(round($totalPrevious, 2), $this->totalStyle(self::CURRENCY_FORMAT)),
             Cell::fromValue($totalDiff, $this->totalStyle(self::CURRENCY_FORMAT, $this->signedColor($totalDiff, true))),
             $this->percentCell($totalDiffPct, true, true, true, $this->signedColor($totalDiffPct, true)),
-            Cell::fromValue('-', $this->totalStyle(alignment: CellAlignment::CENTER)),
-            Cell::fromValue('-', $this->totalStyle(alignment: CellAlignment::CENTER)),
         ]));
     }
 
@@ -315,7 +304,7 @@ class MonthlyReportXlsxExporter
         $writer->addRow(new Row([
             Cell::fromValue('Entradas / Aportes no Mês', $this->valueStyle(bold: true)),
             Cell::fromValue($investments['inflows'], $this->valueStyle(self::CURRENCY_FORMAT, self::COLOR_GREEN, true)),
-            Cell::fromValue($investments['inflows_count'] . ($investments['inflows_count'] === 1 ? ' aporte' : ' aportes'), $this->valueStyle(color: self::COLOR_MUTED)),
+            Cell::fromValue($investments['inflows_count'].($investments['inflows_count'] === 1 ? ' aporte' : ' aportes'), $this->valueStyle(color: self::COLOR_MUTED)),
             Cell::fromValue('', $this->valueStyle()),
             Cell::fromValue('', $this->valueStyle()),
             Cell::fromValue('', $this->valueStyle()),
@@ -324,7 +313,7 @@ class MonthlyReportXlsxExporter
         $writer->addRow(new Row([
             Cell::fromValue('Saídas / Resgates no Mês', $this->valueStyle(bold: true)),
             Cell::fromValue($investments['outflows'], $this->valueStyle(self::CURRENCY_FORMAT, self::COLOR_RED, true)),
-            Cell::fromValue($investments['outflows_count'] . ($investments['outflows_count'] === 1 ? ' resgate' : ' resgates'), $this->valueStyle(color: self::COLOR_MUTED)),
+            Cell::fromValue($investments['outflows_count'].($investments['outflows_count'] === 1 ? ' resgate' : ' resgates'), $this->valueStyle(color: self::COLOR_MUTED)),
             Cell::fromValue('', $this->valueStyle()),
             Cell::fromValue('', $this->valueStyle()),
             Cell::fromValue('', $this->valueStyle()),
@@ -342,7 +331,7 @@ class MonthlyReportXlsxExporter
         $writer->addRow(new Row([
             Cell::fromValue('Valor Total Atual em Investimentos', $this->totalStyle()),
             Cell::fromValue($investments['total_current_value'], $this->totalStyle(self::CURRENCY_FORMAT)),
-            Cell::fromValue($investments['active_assets_count'] . ($investments['active_assets_count'] === 1 ? ' ativo' : ' ativos'), $this->totalStyle()),
+            Cell::fromValue($investments['active_assets_count'].($investments['active_assets_count'] === 1 ? ' ativo' : ' ativos'), $this->totalStyle()),
             Cell::fromValue('', $this->totalStyle()),
             Cell::fromValue('', $this->totalStyle()),
             Cell::fromValue('', $this->totalStyle()),
@@ -670,7 +659,7 @@ class MonthlyReportXlsxExporter
 
     private function titleStyle(): Style
     {
-        return (new Style())
+        return (new Style)
             ->setFontBold()
             ->setFontSize(13)
             ->setFontColor(self::COLOR_WHITE)
@@ -679,7 +668,7 @@ class MonthlyReportXlsxExporter
 
     private function subtitleStyle(): Style
     {
-        return (new Style())
+        return (new Style)
             ->setFontSize(10)
             ->setFontColor(self::COLOR_MUTED)
             ->setBackgroundColor(self::COLOR_SUBTITLE_BG)
@@ -690,7 +679,7 @@ class MonthlyReportXlsxExporter
 
     private function sectionStyle(): Style
     {
-        return (new Style())
+        return (new Style)
             ->setFontBold()
             ->setFontSize(11)
             ->setFontColor(self::COLOR_WHITE)
@@ -699,7 +688,7 @@ class MonthlyReportXlsxExporter
 
     private function headerStyle(): Style
     {
-        return (new Style())
+        return (new Style)
             ->setFontBold()
             ->setFontSize(10)
             ->setFontColor(self::COLOR_TEXT)
@@ -714,7 +703,7 @@ class MonthlyReportXlsxExporter
         ?string $color = null,
         ?string $alignment = null
     ): Style {
-        $style = (new Style())
+        $style = (new Style)
             ->setFontBold()
             ->setFontSize(10)
             ->setFontColor($color ?? self::COLOR_TEXT)
@@ -741,7 +730,7 @@ class MonthlyReportXlsxExporter
         bool $bold = false,
         ?string $alignment = null
     ): Style {
-        $style = (new Style())
+        $style = (new Style)
             ->setFontSize(10)
             ->setFontColor($color ?? self::COLOR_TEXT);
 

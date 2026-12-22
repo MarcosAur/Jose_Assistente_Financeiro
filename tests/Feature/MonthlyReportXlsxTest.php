@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Filament\Pages\Dashboard;
 use App\Models\Account;
 use App\Models\Category;
-use App\Models\CategoryBudget;
 use App\Models\CreditCard;
 use App\Models\CreditCardBill;
 use App\Models\Investment;
@@ -54,13 +53,6 @@ class MonthlyReportXlsxTest extends TestCase
         ]);
 
         $gasolina = Category::createCustom('Gasolina');
-        CategoryBudget::create([
-            'user_id' => $user->id,
-            'category' => 'Gasolina',
-            'monthly_limit' => 300.00,
-            'alert_threshold' => 80,
-            'is_active' => true,
-        ]);
 
         // Mês atual: Entradas reais (salário + PIX terceiro)
         Transaction::create([
@@ -355,8 +347,6 @@ class MonthlyReportXlsxTest extends TestCase
         $this->assertSame(200.0, $gasItem['previous_total']);
         $this->assertSame(150.0, $gasItem['diff']);
         $this->assertSame(0.75, $gasItem['diff_pct']);
-        $this->assertSame(300.0, $gasItem['budget_limit']);
-        $this->assertSame('Cota estourada', $gasItem['budget_status']);
 
         // Investimentos
         $this->assertSame('account', $report['investments']['source']);
@@ -552,7 +542,7 @@ class MonthlyReportXlsxTest extends TestCase
         try {
             $this->assertFileExists($path);
 
-            $reader = new Reader();
+            $reader = new Reader;
             $reader->open($path);
 
             $sheetsData = [];
@@ -637,7 +627,7 @@ class MonthlyReportXlsxTest extends TestCase
 
             $this->assertFileExists($outputPath);
 
-            $reader = new Reader();
+            $reader = new Reader;
             $reader->open($outputPath);
             $sheetNames = [];
             try {

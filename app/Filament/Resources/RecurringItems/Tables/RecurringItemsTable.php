@@ -54,7 +54,11 @@ class RecurringItemsTable
                     ->label('Categoria')
                     ->options(RecurringItem::categoryOptions()),
                 TernaryFilter::make('is_active')
-                    ->label('Ativo'),
+                    ->label('Status')
+                    ->placeholder('Todos')
+                    ->trueLabel('Ativos')
+                    ->falseLabel('Inativos')
+                    ->default(true),
             ])
             ->recordActions([
                 EditAction::make(),

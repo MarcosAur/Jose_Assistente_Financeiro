@@ -42,13 +42,6 @@ class Category extends Model
                 CategoryRule::query()
                     ->where('category_slug', $category->slug)
                     ->update(['merchant_category' => $category->title]);
-
-                $originalTitle = $category->getOriginal('title');
-                if (filled($originalTitle)) {
-                    CategoryBudget::query()
-                        ->where('category', $originalTitle)
-                        ->update(['category' => $category->title]);
-                }
             }
         });
 
@@ -221,7 +214,7 @@ class Category extends Model
 
         for ($i = 0; $i < $count; $i++) {
             $m = $current->copy()->subMonths($i);
-            $options[$m->format('Y-m')] = $monthNames[$m->month] . '/' . $m->format('y');
+            $options[$m->format('Y-m')] = $monthNames[$m->month].'/'.$m->format('y');
         }
 
         return $options;

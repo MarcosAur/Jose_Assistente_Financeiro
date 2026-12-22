@@ -7,6 +7,8 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -30,43 +32,48 @@ class User extends Authenticatable
         ];
     }
 
-    public function accounts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function accounts(): HasMany
     {
         return $this->hasMany(Account::class);
     }
 
-    public function pluggyItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function pluggyItems(): HasMany
     {
         return $this->hasMany(PluggyItem::class);
     }
 
-    public function creditCards(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function creditCards(): HasMany
     {
         return $this->hasMany(CreditCard::class);
     }
 
-    public function creditCardBills(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function creditCardBills(): HasMany
     {
         return $this->hasMany(CreditCardBill::class);
     }
 
-    public function investments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function investments(): HasMany
     {
         return $this->hasMany(Investment::class);
     }
 
-    public function transactions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
     }
 
-    public function categoryBudgets(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(CategoryBudget::class);
-    }
-
-    public function categoryRules(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function categoryRules(): HasMany
     {
         return $this->hasMany(CategoryRule::class);
+    }
+
+    public function aiSetting(): HasOne
+    {
+        return $this->hasOne(AiSetting::class);
+    }
+
+    public function aiAnalyses(): HasMany
+    {
+        return $this->hasMany(AiAnalysis::class);
     }
 }

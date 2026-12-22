@@ -24,17 +24,7 @@ class MonthlyPlanStatsWidget extends StatsOverviewWidget
             ? $page->getSelectedMonth()
             : now()->addMonthNoOverflow()->format('Y-m');
 
-        $rawActive = array_key_exists('is_active', $this->tableFilters ?? [])
-            ? ($this->tableFilters['is_active']['value'] ?? null)
-            : true;
-
-        $isActive = match ($rawActive) {
-            true, 1, '1', 'true' => true,
-            false, 0, '0', 'false' => false,
-            default => null,
-        };
-
-        $summary = MonthlyPlanEntry::summaryForMonth((int) auth()->id(), $month, $isActive);
+        $summary = MonthlyPlanEntry::summaryForMonth((int) auth()->id(), $month, true);
         $monthLabel = MonthlyPlanEntry::monthLabel($month);
 
         return [
@@ -55,6 +45,6 @@ class MonthlyPlanStatsWidget extends StatsOverviewWidget
 
     private function formatBrl(float $amount): string
     {
-        return 'R$ ' . number_format($amount, 2, ',', '.');
+        return 'R$ '.number_format($amount, 2, ',', '.');
     }
 }
