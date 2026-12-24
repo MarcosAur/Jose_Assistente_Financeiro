@@ -10,9 +10,7 @@ use App\Services\Pluggy\PluggyClient;
 
 class SyncPluggyInvestments
 {
-    public function __construct(private PluggyClient $client)
-    {
-    }
+    public function __construct(private PluggyClient $client) {}
 
     public function syncForUser(User $user): int
     {
@@ -35,11 +33,28 @@ class SyncPluggyInvestments
             ->value('id');
 
         $count = 0;
+        $activeRemoteIds = [];
 
         foreach ($remoteInvestments as $remote) {
             if (($remote['status'] ?? null) === 'TOTAL_WITHDRAWAL') {
+                $existing = Investment::query()
+                    ->where('user_id', $item->user_id)
+                    ->where('pluggy_investment_id', $remote['id'])
+                    ->first();
+
+                if ($existing !== null) {
+                    $existing->update([
+                        'status' => 'TOTAL_WITHDRAWAL',
+                        'balance' => 0,
+                        'amount_withdrawal' => $remote['amountWithdrawal'] ?? $existing->amount_withdrawal,
+                        'date' => $remote['date'] ?? $existing->date,
+                    ]);
+                }
+
                 continue;
             }
+
+            $activeRemoteIds[] = $remote['id'];
 
             Investment::updateOrCreate(
                 ['pluggy_investment_id' => $remote['id']],
@@ -72,6 +87,18 @@ class SyncPluggyInvestments
 
             $count++;
         }
+
+        Investment::query()
+            ->where('pluggy_item_id', $item->id)
+            ->where('status', '!=', 'TOTAL_WITHDRAWAL')
+            ->when(
+                $activeRemoteIds !== [],
+                fn ($query) => $query->whereNotIn('pluggy_investment_id', $activeRemoteIds)
+            )
+            ->update([
+                'status' => 'TOTAL_WITHDRAWAL',
+                'balance' => 0,
+            ]);
 
         return $count;
     }

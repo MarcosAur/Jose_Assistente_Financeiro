@@ -56,6 +56,7 @@ class InvestmentsTable
                     ->options(Investment::typeLabels()),
                 SelectFilter::make('status')
                     ->label('Status')
+                    ->default('ACTIVE')
                     ->options([
                         'ACTIVE' => 'Ativo',
                         'PENDING' => 'Pendente',

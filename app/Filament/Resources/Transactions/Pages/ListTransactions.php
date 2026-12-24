@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Transactions\Pages;
 
+use App\Actions\CheckCategoryBudgetAlerts;
 use App\Actions\SyncPluggyTransactions;
 use App\Filament\Resources\Transactions\TransactionResource;
 use Filament\Actions\Action;
@@ -38,9 +39,11 @@ class ListTransactions extends ListRecords
 
                         Notification::make()
                             ->title('Transações sincronizadas')
-                            ->body("{$count} " . ($count === 1 ? 'transação atualizada.' : 'transações atualizadas.'))
+                            ->body("{$count} ".($count === 1 ? 'transação atualizada.' : 'transações atualizadas.'))
                             ->success()
                             ->send();
+
+                        app(CheckCategoryBudgetAlerts::class)->sendNotifications($user);
                     } catch (Throwable $e) {
                         Notification::make()
                             ->title('Erro ao sincronizar transações')

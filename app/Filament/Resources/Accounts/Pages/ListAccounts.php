@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Accounts\Pages;
 
+use App\Actions\CheckCategoryBudgetAlerts;
 use App\Actions\SyncPluggyAccounts;
 use App\Actions\SyncPluggyBills;
 use App\Actions\SyncPluggyInvestments;
@@ -52,7 +53,7 @@ class ListAccounts extends ListRecords
 
                         Notification::make()
                             ->title('Item conectado e sincronizado')
-                            ->body("{$count} " . ($count === 1 ? 'conta sincronizada.' : 'contas sincronizadas.'))
+                            ->body("{$count} ".($count === 1 ? 'conta sincronizada.' : 'contas sincronizadas.'))
                             ->success()
                             ->send();
                     } catch (Throwable $e) {
@@ -105,24 +106,24 @@ class ListAccounts extends ListRecords
                         try {
                             $billsCount = $billSyncer->syncForUser($user);
                         } catch (Throwable $e) {
-                            $warnings[] = 'Faturas: ' . $e->getMessage();
+                            $warnings[] = 'Faturas: '.$e->getMessage();
                         }
 
                         try {
                             $investmentsCount = $investmentSyncer->syncForUser($user);
                         } catch (Throwable $e) {
-                            $warnings[] = 'Investimentos: ' . $e->getMessage();
+                            $warnings[] = 'Investimentos: '.$e->getMessage();
                         }
 
                         try {
                             $transactionsCount = $transactionSyncer->syncForUser($user);
                         } catch (Throwable $e) {
-                            $warnings[] = 'Transações: ' . $e->getMessage();
+                            $warnings[] = 'Transações: '.$e->getMessage();
                         }
 
                         $body = "{$accountsCount} contas/cartões, {$billsCount} faturas, {$investmentsCount} investimentos e {$transactionsCount} transações atualizadas.";
                         if ($warnings !== []) {
-                            $body .= ' Avisos: ' . implode(' | ', $warnings);
+                            $body .= ' Avisos: '.implode(' | ', $warnings);
                         }
 
                         Notification::make()
@@ -130,6 +131,10 @@ class ListAccounts extends ListRecords
                             ->body($body)
                             ->success()
                             ->send();
+
+                        if ($transactionsCount > 0 || $billsCount > 0) {
+                            app(CheckCategoryBudgetAlerts::class)->sendNotifications($user);
+                        }
                     } catch (Throwable $e) {
                         Notification::make()
                             ->title('Erro na sincronização')

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +12,19 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class Transaction extends Model
 {
     use HasFactory;
+
+    /**
+     * @var array<int, string>
+     */
+    public const NON_EXPENSE_MERCHANT_CATEGORIES = [
+        'Credit card payment',
+        'Investments',
+        'Fixed income',
+        'Transfers',
+        'Transfer - PIX',
+        'Same person transfer',
+        'Third party transfers',
+    ];
 
     protected $fillable = [
         'user_id',
@@ -81,5 +96,49 @@ class Transaction extends Model
     public function transactionable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    public function scopeCreditCardExpenses(
+        Builder $query,
+        int $userId,
+        string $billScope = 'open',
+        ?int $creditCardId = null
+    ): Builder {
+        $query
+            ->where('user_id', $userId)
+            ->where('transactionable_type', CreditCard::class)
+            ->where('transaction_type', 'credito')
+            ->where('direction', 'DEBIT')
+            ->where(function (Builder $subQuery): void {
+                $subQuery->whereNull('merchant_category')
+                    ->orWhereNotIn('merchant_category', self::NON_EXPENSE_MERCHANT_CATEGORIES);
+            })
+            ->when(
+                $creditCardId !== null,
+                fn (Builder $subQuery): Builder => $subQuery->where('transactionable_id', $creditCardId)
+            );
+
+        if ($billScope === 'open') {
+            return $query->whereHas(
+                'creditCardBill',
+                fn (Builder $billQuery): Builder => $billQuery->where('status', 'open')
+            );
+        }
+
+        if (preg_match('/^\d{4}-\d{2}$/', $billScope) === 1) {
+            $month = Carbon::createFromFormat('Y-m', $billScope);
+
+            if ($month !== false) {
+                return $query->whereHas(
+                    'creditCardBill',
+                    fn (Builder $billQuery): Builder => $billQuery->whereBetween('due_date', [
+                        $month->copy()->startOfMonth()->toDateString(),
+                        $month->copy()->endOfMonth()->toDateString(),
+                    ])
+                );
+            }
+        }
+
+        return $query;
     }
 }

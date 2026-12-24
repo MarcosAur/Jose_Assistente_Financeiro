@@ -13,7 +13,9 @@ class MonthlySpendingByTypeChart extends ChartWidget
 
     protected static ?int $sort = 3;
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 1;
+
+    protected ?string $maxHeight = '280px';
 
     public ?string $filter = null;
 
@@ -30,7 +32,7 @@ class MonthlySpendingByTypeChart extends ChartWidget
 
         for ($i = 0; $i < 12; $i++) {
             $m = $current->copy()->subMonths($i);
-            $filters[$m->format('Y-m')] = $monthNames[$m->month] . '/' . $m->format('y');
+            $filters[$m->format('Y-m')] = $monthNames[$m->month].'/'.$m->format('y');
         }
 
         return $filters;

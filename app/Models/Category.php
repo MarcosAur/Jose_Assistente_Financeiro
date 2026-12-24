@@ -42,6 +42,14 @@ class Category extends Model
                 CategoryRule::query()
                     ->where('category_slug', $category->slug)
                     ->update(['merchant_category' => $category->title]);
+
+                $originalTitle = $category->getOriginal('title');
+
+                if (filled($originalTitle)) {
+                    CategoryBudget::query()
+                        ->where('category', $originalTitle)
+                        ->update(['category' => $category->title]);
+                }
             }
         });
 

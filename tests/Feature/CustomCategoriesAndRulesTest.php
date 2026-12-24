@@ -531,4 +531,44 @@ class CustomCategoriesAndRulesTest extends TestCase
             'category_slug' => 'gasolina',
         ]);
     }
+
+    public function test_transactions_table_uses_custom_account_name_hides_origin_and_orders_amount_before_category(): void
+    {
+        $user = User::factory()->create();
+        $account = Account::create([
+            'user_id' => $user->id,
+            'name' => 'Nu Pagamentos S.A. - Instituição de Pagamento',
+            'institution' => 'Nubank',
+            'balance' => 1000.00,
+        ]);
+
+        Transaction::create([
+            'user_id' => $user->id,
+            'account_id' => $account->id,
+            'transactionable_type' => Account::class,
+            'transactionable_id' => $account->id,
+            'pluggy_transaction_id' => 'tx-table-layout-1',
+            'transaction_type' => 'debito',
+            'direction' => 'DEBIT',
+            'description' => 'Compra extremamente longa em estabelecimento comercial teste',
+            'amount' => -123.45,
+            'merchant_category' => 'Eating out',
+            'date' => now(),
+        ]);
+
+        $response = Livewire::actingAs($user)
+            ->test(ListTransactions::class)
+            ->assertOk()
+            ->assertSee('Nubank')
+            ->assertDontSee('Nu Pagamentos S.A. - Instituição de Pagamento')
+            ->assertDontSee('Origem');
+
+        $html = $response->html();
+        $amountPos = strpos($html, 'Valor');
+        $categoryPos = strpos($html, 'Estabelecimento / Categoria');
+
+        $this->assertNotFalse($amountPos);
+        $this->assertNotFalse($categoryPos);
+        $this->assertLessThan($categoryPos, $amountPos);
+    }
 }

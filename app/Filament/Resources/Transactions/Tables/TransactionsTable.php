@@ -5,8 +5,6 @@ namespace App\Filament\Resources\Transactions\Tables;
 use App\Filament\Actions\CategorizeTransactionAction;
 use App\Models\Account;
 use App\Models\Category;
-use App\Models\CreditCard;
-use App\Models\Investment;
 use App\Models\Transaction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\Summarizers\Summarizer;
@@ -29,8 +27,9 @@ class TransactionsTable
                     ->label('Data')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
-                TextColumn::make('account.name')
+                TextColumn::make('account.institution')
                     ->label('Conta')
+                    ->state(fn (Transaction $record): ?string => filled($record->account?->institution) ? $record->account->institution : $record->account?->name)
                     ->placeholder('-')
                     ->sortable(),
                 TextColumn::make('transaction_type')
@@ -43,18 +42,21 @@ class TransactionsTable
                         'investimento' => 'success',
                         default => 'gray',
                     }),
-                TextColumn::make('transactionable_type')
-                    ->label('Origem')
-                    ->formatStateUsing(fn (string $state, Transaction $record): string => match ($state) {
-                        Account::class => 'Conta',
-                        CreditCard::class => 'Cartão: ' . ($record->transactionable?->name ?? ''),
-                        Investment::class => 'Investimento: ' . ($record->transactionable?->name ?? ''),
-                        default => class_basename($state),
-                    }),
                 TextColumn::make('description')
                     ->label('Descrição')
                     ->searchable()
-                    ->limit(45),
+                    ->limit(25)
+                    ->tooltip(fn (Transaction $record): ?string => $record->description),
+                TextColumn::make('amount')
+                    ->label('Valor')
+                    ->money('BRL', locale: 'pt_BR')
+                    ->sortable()
+                    ->summarize(
+                        Summarizer::make()
+                            ->label('Total')
+                            ->using(fn (QueryBuilder $query): float => round((float) $query->sum(DB::raw('ABS(amount)')), 2))
+                            ->money('BRL', locale: 'pt_BR')
+                    ),
                 TextColumn::make('merchant_category')
                     ->label('Estabelecimento / Categoria')
                     ->badge()
@@ -78,16 +80,6 @@ class TransactionsTable
                         'DEBIT' => 'danger',
                         default => 'gray',
                     }),
-                TextColumn::make('amount')
-                    ->label('Valor')
-                    ->money('BRL', locale: 'pt_BR')
-                    ->sortable()
-                    ->summarize(
-                        Summarizer::make()
-                            ->label('Total')
-                            ->using(fn (QueryBuilder $query): float => round((float) $query->sum(DB::raw('ABS(amount)')), 2))
-                            ->money('BRL', locale: 'pt_BR')
-                    ),
             ])
             ->filters([
                 Filter::make('uncategorized')
@@ -97,7 +89,8 @@ class TransactionsTable
                     )),
                 SelectFilter::make('account_id')
                     ->label('Conta')
-                    ->relationship('account', 'name', fn ($query) => $query->where('user_id', auth()->id())),
+                    ->relationship('account', 'institution', fn ($query) => $query->where('user_id', auth()->id()))
+                    ->getOptionLabelFromRecordUsing(fn (Account $record): string => filled($record->institution) ? $record->institution : $record->name),
                 SelectFilter::make('transaction_type')
                     ->label('Tipo')
                     ->options(Transaction::transactionTypeLabels()),

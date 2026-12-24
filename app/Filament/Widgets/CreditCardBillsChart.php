@@ -13,9 +13,24 @@ class CreditCardBillsChart extends ChartWidget
 
     protected static ?int $sort = 2;
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 1;
+
+    protected ?string $maxHeight = '280px';
 
     public ?string $filter = 'all';
+
+    public function mount(): void
+    {
+        $platinumCardId = CreditCard::query()
+            ->where('user_id', auth()->id())
+            ->whereRaw('LOWER(name) LIKE ?', ['%platinum%'])
+            ->orderBy('id')
+            ->value('id');
+
+        $this->filter = $platinumCardId !== null ? (string) $platinumCardId : 'all';
+
+        parent::mount();
+    }
 
     protected function getFilters(): ?array
     {
@@ -78,7 +93,7 @@ class CreditCardBillsChart extends ChartWidget
             /** @var Carbon $month */
             $month = $start->copy()->addMonths($i);
             $monthKeys[] = $month->format('Y-m');
-            $labels[] = $monthNames[$month->month] . '/' . $month->format('y');
+            $labels[] = $monthNames[$month->month].'/'.$month->format('y');
         }
 
         $palette = [

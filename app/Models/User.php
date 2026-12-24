@@ -62,6 +62,21 @@ class User extends Authenticatable
         return $this->hasMany(Transaction::class);
     }
 
+    public function categoryBudgets(): HasMany
+    {
+        return $this->hasMany(CategoryBudget::class);
+    }
+
+    public function savingsBoxes(): HasMany
+    {
+        return $this->hasMany(SavingsBox::class);
+    }
+
+    public function savingsBoxMovements(): HasMany
+    {
+        return $this->hasMany(SavingsBoxMovement::class);
+    }
+
     public function categoryRules(): HasMany
     {
         return $this->hasMany(CategoryRule::class);

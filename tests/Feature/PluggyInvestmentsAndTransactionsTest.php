@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\SyncPluggyInvestments;
 use App\Actions\SyncPluggyTransactions;
+use App\Filament\Resources\Investments\Pages\ListInvestments;
 use App\Models\Account;
 use App\Models\CreditCard;
 use App\Models\Investment;
@@ -13,6 +14,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PluggyInvestmentsAndTransactionsTest extends TestCase
@@ -242,5 +244,150 @@ class PluggyInvestmentsAndTransactionsTest extends TestCase
         $this->assertCount(1, $investment->transactions);
         $this->assertCount(2, $account->transactions);
         $this->assertInstanceOf(CreditCard::class, Transaction::where('pluggy_transaction_id', 'tx-cc-1')->first()->transactionable);
+    }
+
+    public function test_sync_marks_redeemed_and_missing_investments_as_total_withdrawal_with_zero_balance(): void
+    {
+        Cache::forget('pluggy_api_key');
+
+        config([
+            'services.pluggy.client_id' => 'test-id',
+            'services.pluggy.client_secret' => 'test-secret',
+            'services.pluggy.base_url' => 'https://api.pluggy.ai',
+        ]);
+
+        Http::fake([
+            'https://api.pluggy.ai/auth' => Http::response(['apiKey' => 'fake-key'], 200),
+            'https://api.pluggy.ai/v2/investments?itemId=item-sync-redeem' => Http::response([
+                'results' => [
+                    [
+                        'id' => 'inv-still-active',
+                        'itemId' => 'item-sync-redeem',
+                        'type' => 'FIXED_INCOME',
+                        'name' => 'CDB Ativo',
+                        'balance' => 1100.00,
+                        'currencyCode' => 'BRL',
+                        'status' => 'ACTIVE',
+                        'date' => '2026-12-22T00:00:00.000Z',
+                    ],
+                    [
+                        'id' => 'inv-to-redeem',
+                        'itemId' => 'item-sync-redeem',
+                        'type' => 'FIXED_INCOME',
+                        'name' => 'CDB Resgatado',
+                        'balance' => 0,
+                        'amountWithdrawal' => 500.00,
+                        'currencyCode' => 'BRL',
+                        'status' => 'TOTAL_WITHDRAWAL',
+                        'date' => '2026-12-22T00:00:00.000Z',
+                    ],
+                    [
+                        'id' => 'inv-brand-new-redeemed',
+                        'itemId' => 'item-sync-redeem',
+                        'type' => 'FIXED_INCOME',
+                        'name' => 'CDB Antigo Nunca Importado',
+                        'balance' => 0,
+                        'currencyCode' => 'BRL',
+                        'status' => 'TOTAL_WITHDRAWAL',
+                        'date' => '2026-12-01T00:00:00.000Z',
+                    ],
+                ],
+                'next' => null,
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        $item = PluggyItem::create([
+            'user_id' => $user->id,
+            'pluggy_item_id' => 'item-sync-redeem',
+            'connector_name' => 'Nubank',
+        ]);
+
+        Investment::create([
+            'user_id' => $user->id,
+            'pluggy_item_id' => $item->id,
+            'pluggy_investment_id' => 'inv-still-active',
+            'name' => 'CDB Ativo',
+            'type' => 'FIXED_INCOME',
+            'status' => 'ACTIVE',
+            'balance' => 1000.00,
+        ]);
+
+        Investment::create([
+            'user_id' => $user->id,
+            'pluggy_item_id' => $item->id,
+            'pluggy_investment_id' => 'inv-to-redeem',
+            'name' => 'CDB Resgatado',
+            'type' => 'FIXED_INCOME',
+            'status' => 'ACTIVE',
+            'balance' => 500.00,
+        ]);
+
+        Investment::create([
+            'user_id' => $user->id,
+            'pluggy_item_id' => $item->id,
+            'pluggy_investment_id' => 'inv-disappeared',
+            'name' => 'CDB Sumiu da API',
+            'type' => 'FIXED_INCOME',
+            'status' => 'ACTIVE',
+            'balance' => 300.00,
+        ]);
+
+        $count = app(SyncPluggyInvestments::class)->syncItem($item);
+
+        $this->assertSame(1, $count);
+        $this->assertDatabaseHas('investments', [
+            'pluggy_investment_id' => 'inv-still-active',
+            'status' => 'ACTIVE',
+            'balance' => 1100.00,
+        ]);
+        $this->assertDatabaseHas('investments', [
+            'pluggy_investment_id' => 'inv-to-redeem',
+            'status' => 'TOTAL_WITHDRAWAL',
+            'balance' => 0.00,
+            'amount_withdrawal' => 500.00,
+        ]);
+        $this->assertDatabaseHas('investments', [
+            'pluggy_investment_id' => 'inv-disappeared',
+            'status' => 'TOTAL_WITHDRAWAL',
+            'balance' => 0.00,
+        ]);
+        $this->assertDatabaseMissing('investments', [
+            'pluggy_investment_id' => 'inv-brand-new-redeemed',
+        ]);
+    }
+
+    public function test_investments_table_filters_active_investments_by_default(): void
+    {
+        $user = User::factory()->create();
+
+        $active = Investment::create([
+            'user_id' => $user->id,
+            'pluggy_investment_id' => 'inv-table-active',
+            'name' => 'CDB Ativo',
+            'type' => 'FIXED_INCOME',
+            'status' => 'ACTIVE',
+            'balance' => 1000.00,
+        ]);
+
+        $redeemed = Investment::create([
+            'user_id' => $user->id,
+            'pluggy_investment_id' => 'inv-table-redeemed',
+            'name' => 'CDB Resgatado',
+            'type' => 'FIXED_INCOME',
+            'status' => 'TOTAL_WITHDRAWAL',
+            'balance' => 0.00,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ListInvestments::class)
+            ->assertOk()
+            ->assertCanSeeTableRecords([$active])
+            ->assertCanNotSeeTableRecords([$redeemed])
+            ->filterTable('status', 'TOTAL_WITHDRAWAL')
+            ->assertCanSeeTableRecords([$redeemed])
+            ->assertCanNotSeeTableRecords([$active])
+            ->removeTableFilter('status')
+            ->assertCanSeeTableRecords([$active, $redeemed]);
     }
 }

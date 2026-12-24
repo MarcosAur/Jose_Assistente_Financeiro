@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CreditCardBills\Pages;
 
+use App\Actions\CheckCategoryBudgetAlerts;
 use App\Actions\SyncPluggyBills;
 use App\Actions\SyncPluggyTransactions;
 use App\Filament\Resources\CreditCardBills\CreditCardBillResource;
@@ -43,6 +44,8 @@ class ListCreditCardBills extends ListRecords
                             ->body("{$billsCount} faturas e {$txCount} transações atualizadas.")
                             ->success()
                             ->send();
+
+                        app(CheckCategoryBudgetAlerts::class)->sendNotifications($user);
                     } catch (Throwable $e) {
                         Notification::make()
                             ->title('Erro ao sincronizar faturas')

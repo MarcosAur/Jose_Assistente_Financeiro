@@ -3,11 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Widgets\AccountBalancesOverview;
-use App\Filament\Widgets\AccountBalancesTable;
 use App\Filament\Widgets\CreditCardBillsChart;
-use App\Filament\Widgets\CreditCardExpensesTable;
-use App\Filament\Widgets\InvestmentsByAccountTable;
-use App\Filament\Widgets\MonthlySpendingByTypeChart;
+use App\Filament\Widgets\SavingsAndInvestmentsTrendChart;
 use App\Services\Reports\MonthlyReportService;
 use App\Services\Reports\MonthlyReportXlsxExporter;
 use Carbon\Carbon;
@@ -15,7 +12,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -61,34 +58,12 @@ class Dashboard extends BaseDashboard
                     ->schema($this->getWidgetsSchemaComponents([
                         AccountBalancesOverview::class,
                     ])),
-                Section::make('Contas')
-                    ->description('Saldo ativo agrupado por conta')
-                    ->icon(Heroicon::OutlinedBuildingLibrary)
-                    ->collapsible()
-                    ->collapsed()
-                    ->schema($this->getWidgetsSchemaComponents([
-                        AccountBalancesTable::class,
-                    ])),
-                Section::make('Cartões de Crédito')
-                    ->description('Despesas e faturas agrupadas por cartão')
-                    ->icon(Heroicon::OutlinedCreditCard)
-                    ->collapsible()
-                    ->collapsed()
-                    ->schema($this->getWidgetsSchemaComponents([
-                        CreditCardExpensesTable::class,
-                    ])),
-                Section::make('Investimentos')
-                    ->description('Resumo dos investimentos ativos agrupados por conta')
-                    ->icon(Heroicon::OutlinedArrowTrendingUp)
-                    ->collapsible()
-                    ->collapsed()
-                    ->schema($this->getWidgetsSchemaComponents([
-                        InvestmentsByAccountTable::class,
-                    ])),
-                Grid::make(2)
+                View::make('filament.pages.dashboard-expandable-sections'),
+                Grid::make(['default' => 1, 'lg' => 2])
+                    ->extraAttributes(['class' => 'items-stretch'])
                     ->schema($this->getWidgetsSchemaComponents([
                         CreditCardBillsChart::class,
-                        MonthlySpendingByTypeChart::class,
+                        SavingsAndInvestmentsTrendChart::class,
                     ])),
             ]);
     }
